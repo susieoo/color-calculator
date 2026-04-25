@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>彩色计算器 · 36色自定义</title>
+<style>
+  :root {
+    /* 默认按钮颜色（可被 JS 覆盖） */
+    --btn-num-bg: #ffffff;
+    --btn-num-fg: #2b2b2b;
+    --btn-op-bg: #ff9f1c;
+    --btn-op-fg: #ffffff;
+    --btn-fn-bg: #e0e0e0;
+    --btn-fn-fg: #2b2b2b;
+    --btn-eq-bg: #2ec4b6;
+    --btn-eq-fg: #ffffff;
+
+    --bg-1: #f6f7fb;
+    --bg-2: #ffffff;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --line: #e5e7eb;
+    --shadow: 0 10px 30px rgba(0, 0, 0, 0.08);
+    --radius: 16px;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC",
+      "Helvetica Neue", "Segoe UI", Roboto, Arial, sans-serif;
+    color: var(--text);
+    background: radial-gradient(1200px 600px at 10% -10%, #e8ecff 0%, transparent 60%),
+                radial-gradient(900px 500px at 110% 10%, #ffe8f0 0%, transparent 55%),
+                var(--bg-1);
+    min-height: 100vh;
+  }
+
+  .page {
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 28px 20px 60px;
+    display: grid;
+    grid-template-columns: minmax(320px, 420px) 1fr;
+    gap: 24px;
+  }
+  @media (max-width: 900px) {
+    .page { grid-template-columns: 1fr; }
+  }
+
+  header.top {
+    grid-column: 1 / -1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 4px;
+  }
+  header.top h1 {
+    font-size: 20px;
+    margin: 0;
+    letter-spacing: 0.3px;
+  }
+  header.top .tag {
+    font-size: 12px;
+    color: var(--muted);
+    background: #fff;
+    border: 1px solid var(--line);
+    padding: 4px 10px;
+    border-radius: 999px;
+  }
+
+  /* 计算器主体 */
+  .calc {
+    background: var(--bg-2);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 18px;
+    border: 1px solid var(--line);
+  }
+  .screen {
+    background: linear-gradient(180deg, #101827, #1f2937);
+    color: #fff;
+    border-radius: 12px;
+    padding: 14px 16px;
+    min-height: 104px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    overflow: hidden;
+  }
+  .expr {
+    font-size: 14px;
+    color: #9ca3af;
+    min-height: 18px;
+    text-align: right;
+    word-break: break-all;
+  }
+  .result {
+    font-size: 38px;
+    font-weight: 600;
+    text-align: right;
+    word-break: break-all;
+    margin-top: 6px;
+    line-height: 1.1;
+  }
+
+  .keys {
+    margin-top: 14px;
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+  }
+  .key {
+    appearance: none;
+    border: 1px solid rgba(0, 0, 0, 0.06);
+    border-radius: 12px;
+    padding: 16px 0;
+    font-size: 18px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.06s ease, filter 0.15s ease, box-shadow 0.15s ease;
+    box-shadow: 0 1px 0 rgba(255, 255, 255, 0.5) inset,
+                0 2px 6px rgba(0, 0, 0, 0.06);
+    user-select: none;
+  }
+  .key:hover { filter: brightness(1.05); }
+  .key:active { transform: translateY(1px); filter: brightness(0.95); }
+  .key.wide { grid-column: span 2; }
+
+  .key.num { background: var(--btn-num-bg); color: var(--btn-num-fg); }
+  .key.op  { background: var(--btn-op-bg);  color: var(--btn-op-fg); }
+  .key.fn  { background: var(--btn-fn-bg);  color: var(--btn-fn-fg); }
+  .key.eq  { background: var(--btn-eq-bg);  color: var(--btn-eq-fg); }
+
+  /* 右侧配置面板 */
+  .panel {
+    background: var(--bg-2);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 18px;
+    border: 1px solid var(--line);
+  }
+  .panel h2 {
+    font-size: 16px;
+    margin: 0 0 10px;
+  }
+  .panel .sub {
+    font-size: 12px;
+    color: var(--muted);
+    margin-bottom: 14px;
+  }
+
+  .target-row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+  }
+  .chip {
+    border: 1px solid var(--line);
+    background: #fff;
+    padding: 6px 12px;
+    border-radius: 999px;
+    font-size: 13px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.15s ease;
+  }
+  .chip .dot {
+    width: 12px; height: 12px; border-radius: 50%;
+    border: 1px solid rgba(0,0,0,0.1);
+  }
+  .chip.active {
+    border-color: #111827;
+    background: #111827;
+    color: #fff;
+  }
+  .chip.active .dot { border-color: rgba(255,255,255,0.6); }
+
+  .mode-row {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 14px;
+    font-size: 13px;
+    color: var(--muted);
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .seg {
+    display: inline-flex;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    background: #fff;
+  }
+  .seg button {
+    appearance: none;
+    border: 0;
+    background: transparent;
+    padding: 6px 12px;
+    font-size: 13px;
+    cursor: pointer;
+    color: var(--muted);
+  }
+  .seg button.on {
+    background: #111827;
+    color: #fff;
+  }
+
+  .palette {
+    display: grid;
+    grid-template-columns: repeat(9, 1fr);
+    gap: 8px;
+  }
+  @media (max-width: 520px) {
+    .palette { grid-template-columns: repeat(6, 1fr); }
+  }
+  .swatch {
+    position: relative;
+    aspect-ratio: 1 / 1;
+    border-radius: 10px;
+    cursor: pointer;
+    border: 2px solid transparent;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+    transition: transform 0.1s ease, border-color 0.15s ease;
+  }
+  .swatch:hover { transform: translateY(-1px); }
+  .swatch.selected { border-color: #111827; }
+  .swatch .name {
+    position: absolute;
+    bottom: -18px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 10px;
+    color: var(--muted);
+    white-space: nowrap;
+    opacity: 0;
+    transition: opacity 0.15s ease;
+  }
+  .swatch:hover .name { opacity: 1; }
+
+  .actions {
+    margin-top: 28px;
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .btn {
+    appearance: none;
+    border: 1px solid var(--line);
+    background: #fff;
+    padding: 8px 14px;
+    border-radius: 10px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .btn:hover { background: #f3f4f6; }
+  .btn.primary {
+    background: #111827;
+    color: #fff;
+    border-color: #111827;
+  }
+  .btn.primary:hover { background: #000; }
+
+  .preset-row {
+    margin-top: 14px;
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .preset {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid var(--line);
+    background: #fff;
+    padding: 6px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .preset .mini {
+    display: inline-flex;
+    gap: 2px;
+  }
+  .preset .mini i {
+    display: inline-block;
+    width: 10px; height: 10px; border-radius: 50%;
+    border: 1px solid rgba(0,0,0,0.08);
+  }
+
+  footer {
+    grid-column: 1 / -1;
+    text-align: center;
+    color: var(--muted);
+    font-size: 12px;
+    margin-top: 10px;
+  }
+</style>
+</head>
+<body>
+  <div class="page">
+    <header class="top">
+      <h1>彩色计算器</h1>
+      <span class="tag">36 色 · 按钮颜色可自定义</span>
+    </header>
+
+    <!-- 计算器 -->
+    <section class="calc" aria-label="计算器">
+      <div class="screen">
+        <div class="expr" id="expr">&nbsp;</div>
+        <div class="result" id="result">0</div>
+      </div>
+      <div class="keys" id="keys">
+        <!-- 第一行 -->
+        <button class="key fn" data-k="AC">AC</button>
+        <button class="key fn" data-k="+/-">±</button>
+        <button class="key fn" data-k="%">%</button>
+        <button class="key op" data-k="/">÷</button>
+        <!-- 第二行 -->
+        <button class="key num" data-k="7">7</button>
+        <button class="key num" data-k="8">8</button>
+        <button class="key num" data-k="9">9</button>
+        <button class="key op"  data-k="*">×</button>
+        <!-- 第三行 -->
+        <button class="key num" data-k="4">4</button>
+        <button class="key num" data-k="5">5</button>
+        <button class="key num" data-k="6">6</button>
+        <button class="key op"  data-k="-">−</button>
+        <!-- 第四行 -->
+        <button class="key num" data-k="1">1</button>
+        <button class="key num" data-k="2">2</button>
+        <button class="key num" data-k="3">3</button>
+        <button class="key op"  data-k="+">+</button>
+        <!-- 第五行 -->
+        <button class="key fn"  data-k="BACK">⌫</button>
+        <button class="key num" data-k="0">0</button>
+        <button class="key num" data-k=".">.</button>
+        <button class="key eq"  data-k="=">=</button>
+      </div>
+    </section>
+
+    <!-- 配置面板 -->
+    <aside class="panel" aria-label="按钮颜色设置">
+      <h2>按钮颜色设置</h2>
+      <div class="sub">点击下方「按钮类型」，再从 36 色调色板中挑选颜色。支持切换背景 / 文字色。</div>
+
+      <div class="target-row" id="targets">
+        <button class="chip active" data-target="num"><span class="dot" id="dot-num"></span>数字键</button>
+        <button class="chip" data-target="op"><span class="dot" id="dot-op"></span>运算键</button>
+        <button class="chip" data-target="fn"><span class="dot" id="dot-fn"></span>功能键</button>
+        <button class="chip" data-target="eq"><span class="dot" id="dot-eq"></span>等号键</button>
+      </div>
+
+      <div class="mode-row">
+        <span>调整：</span>
+        <div class="seg" id="mode">
+          <button class="on" data-mode="bg">背景色</button>
+          <button data-mode="fg">文字色</button>
+        </div>
+      </div>
+
+      <div class="palette" id="palette"></div>
+
+      <div class="preset-row" id="presets"></div>
+
+      <div class="actions">
+        <button class="btn primary" id="randomAll">随机配色</button>
+        <button class="btn" id="reset">恢复默认</button>
+      </div>
+    </aside>
+
+    <footer>支持键盘：数字、+ − × ÷ 、Enter =、Backspace ⌫、Esc AC</footer>
+  </div>
+
+<script>
+  // ---------- 1. 36 色常用调色板 ----------
+  const COLORS = [
+    // 红粉系
+    { name: '朱红', hex: '#E63946' },
+    { name: '珊瑚红', hex: '#FF6B6B' },
+    { name: '樱桃粉', hex: '#FF4D6D' },
+    { name: '蜜桃粉', hex: '#FFB5A7' },
+    { name: '玫瑰粉', hex: '#F7A1C4' },
+    { name: '嫣红',   hex: '#C9184A' },
+
+    // 橙黄系
+    { name: '南瓜橙', hex: '#F77F00' },
+    { name: '活力橙', hex: '#FF9F1C' },
+    { name: '杏色',   hex: '#FFB563' },
+    { name: '柠檬黄', hex: '#FCBF49' },
+    { name: '金盏黄', hex: '#FFD166' },
+    { name: '奶油黄', hex: '#FFF1A8' },
+
+    // 绿系
+    { name: '薄荷绿', hex: '#95D5B2' },
+    { name: '嫩绿',   hex: '#80ED99' },
+    { name: '青绿',   hex: '#2EC4B6' },
+    { name: '森林绿', hex: '#2D6A4F' },
+    { name: '橄榄绿', hex: '#8A9A5B' },
+    { name: '黄绿',   hex: '#B5E48C' },
+
+    // 蓝青系
+    { name: '天空蓝', hex: '#90E0EF' },
+    { name: '海洋蓝', hex: '#48CAE4' },
+    { name: '宝石蓝', hex: '#0096C7' },
+    { name: '深海蓝', hex: '#023E8A' },
+    { name: '靛青',   hex: '#3A0CA3' },
+    { name: '雾霾蓝', hex: '#8ECAE6' },
+
+    // 紫系
+    { name: '薰衣紫', hex: '#B5A7F7' },
+    { name: '葡萄紫', hex: '#7B2CBF' },
+    { name: '丁香紫', hex: '#C8B6FF' },
+    { name: '莓果紫', hex: '#9D4EDD' },
+    { name: '梦幻紫', hex: '#CDB4DB' },
+    { name: '深紫',   hex: '#5A189A' },
+
+    // 中性 / 大地色
+    { name: '雪白',   hex: '#FFFFFF' },
+    { name: '米白',   hex: '#F8F1E5' },
+    { name: '浅灰',   hex: '#E5E7EB' },
+    { name: '中灰',   hex: '#9CA3AF' },
+    { name: '深灰',   hex: '#374151' },
+    { name: '墨黑',   hex: '#1F2937' }
+  ];
+
+  // ---------- 2. 默认配置 ----------
+  const DEFAULT_CFG = {
+    num: { bg: '#FFFFFF', fg: '#1F2937' },
+    op:  { bg: '#FF9F1C', fg: '#FFFFFF' },
+    fn:  { bg: '#E5E7EB', fg: '#1F2937' },
+    eq:  { bg: '#2EC4B6', fg: '#FFFFFF' }
+  };
+
+  let cfg = JSON.parse(JSON.stringify(DEFAULT_CFG));
+  let currentTarget = 'num';
+  let currentMode = 'bg';
+
+  // ---------- 3. 主题预设 ----------
+  const PRESETS = [
+    {
+      name: '暖阳',
+      cfg: {
+        num: { bg: '#FFFFFF', fg: '#1F2937' },
+        op:  { bg: '#FF9F1C', fg: '#FFFFFF' },
+        fn:  { bg: '#FFF1A8', fg: '#1F2937' },
+        eq:  { bg: '#E63946', fg: '#FFFFFF' }
+      }
+    },
+    {
+      name: '深海',
+      cfg: {
+        num: { bg: '#023E8A', fg: '#FFFFFF' },
+        op:  { bg: '#0096C7', fg: '#FFFFFF' },
+        fn:  { bg: '#90E0EF', fg: '#1F2937' },
+        eq:  { bg: '#2EC4B6', fg: '#FFFFFF' }
+      }
+    },
+    {
+      name: '薄荷',
+      cfg: {
+        num: { bg: '#FFFFFF', fg: '#2D6A4F' },
+        op:  { bg: '#2EC4B6', fg: '#FFFFFF' },
+        fn:  { bg: '#95D5B2', fg: '#1F2937' },
+        eq:  { bg: '#2D6A4F', fg: '#FFFFFF' }
+      }
+    },
+    {
+      name: '樱花',
+      cfg: {
+        num: { bg: '#FFFFFF', fg: '#C9184A' },
+        op:  { bg: '#F7A1C4', fg: '#FFFFFF' },
+        fn:  { bg: '#FFB5A7', fg: '#1F2937' },
+        eq:  { bg: '#C9184A', fg: '#FFFFFF' }
+      }
+    },
+    {
+      name: '暗夜',
+      cfg: {
+        num: { bg: '#374151', fg: '#FFFFFF' },
+        op:  { bg: '#9D4EDD', fg: '#FFFFFF' },
+        fn:  { bg: '#1F2937', fg: '#FFFFFF' },
+        eq:  { bg: '#FF9F1C', fg: '#FFFFFF' }
+      }
+    }
+  ];
+
+  // ---------- 4. DOM 引用 ----------
+  const $expr = document.getElementById('expr');
+  const $result = document.getElementById('result');
+  const $keys = document.getElementById('keys');
+  const $palette = document.getElementById('palette');
+  const $targets = document.getElementById('targets');
+  const $mode = document.getElementById('mode');
+  const $presets = document.getElementById('presets');
+
+  // ---------- 5. 渲染调色板 ----------
+  function renderPalette() {
+    $palette.innerHTML = '';
+    COLORS.forEach(c => {
+      const s = document.createElement('div');
+      s.className = 'swatch';
+      s.style.background = c.hex;
+      s.title = `${c.name} ${c.hex}`;
+      s.innerHTML = `<span class="name">${c.name}</span>`;
+      s.addEventListener('click', () => applyColor(c.hex));
+      $palette.appendChild(s);
+    });
+    updateSwatchSelection();
+  }
+  function updateSwatchSelection() {
+    const active = cfg[currentTarget][currentMode].toUpperCase();
+    [...$palette.children].forEach((el, i) => {
+      el.classList.toggle('selected', COLORS[i].hex.toUpperCase() === active);
+    });
+  }
+
+  // ---------- 6. 应用颜色到 CSS 变量 ----------
+  function applyAll() {
+    const root = document.documentElement.style;
+    root.setProperty('--btn-num-bg', cfg.num.bg);
+    root.setProperty('--btn-num-fg', cfg.num.fg);
+    root.setProperty('--btn-op-bg',  cfg.op.bg);
+    root.setProperty('--btn-op-fg',  cfg.op.fg);
+    root.setProperty('--btn-fn-bg',  cfg.fn.bg);
+    root.setProperty('--btn-fn-fg',  cfg.fn.fg);
+    root.setProperty('--btn-eq-bg',  cfg.eq.bg);
+    root.setProperty('--btn-eq-fg',  cfg.eq.fg);
+    // 更新 chip 小圆点颜色
+    document.getElementById('dot-num').style.background = cfg.num.bg;
+    document.getElementById('dot-op').style.background  = cfg.op.bg;
+    document.getElementById('dot-fn').style.background  = cfg.fn.bg;
+    document.getElementById('dot-eq').style.background  = cfg.eq.bg;
+    updateSwatchSelection();
+    save();
+  }
+  function applyColor(hex) {
+    cfg[currentTarget][currentMode] = hex;
+    applyAll();
+  }
+
+  // ---------- 7. 目标 / 模式切换 ----------
+  $targets.addEventListener('click', (e) => {
+    const chip = e.target.closest('.chip');
+    if (!chip) return;
+    currentTarget = chip.dataset.target;
+    [...$targets.children].forEach(c => c.classList.toggle('active', c === chip));
+    updateSwatchSelection();
+  });
+  $mode.addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    currentMode = b.dataset.mode;
+    [...$mode.children].forEach(c => c.classList.toggle('on', c === b));
+    updateSwatchSelection();
+  });
+
+  // ---------- 8. 预设 & 随机 & 重置 ----------
+  function renderPresets() {
+    $presets.innerHTML = '';
+    PRESETS.forEach(p => {
+      const el = document.createElement('button');
+      el.className = 'preset';
+      el.innerHTML = `
+        <span class="mini">
+          <i style="background:${p.cfg.num.bg}"></i>
+          <i style="background:${p.cfg.op.bg}"></i>
+          <i style="background:${p.cfg.fn.bg}"></i>
+          <i style="background:${p.cfg.eq.bg}"></i>
+        </span>
+        ${p.name}
+      `;
+      el.addEventListener('click', () => {
+        cfg = JSON.parse(JSON.stringify(p.cfg));
+        applyAll();
+      });
+      $presets.appendChild(el);
+    });
+  }
+  document.getElementById('randomAll').addEventListener('click', () => {
+    const pick = () => COLORS[Math.floor(Math.random() * COLORS.length)].hex;
+    // 简单保证文字与背景不相同
+    const safePair = () => {
+      let bg = pick(), fg = pick();
+      while (fg.toUpperCase() === bg.toUpperCase()) fg = pick();
+      return { bg, fg };
+    };
+    cfg = { num: safePair(), op: safePair(), fn: safePair(), eq: safePair() };
+    applyAll();
+  });
+  document.getElementById('reset').addEventListener('click', () => {
+    cfg = JSON.parse(JSON.stringify(DEFAULT_CFG));
+    applyAll();
+  });
+
+  // ---------- 9. 本地持久化 ----------
+  const LS_KEY = 'calc_color_cfg_v1';
+  function save() {
+    try { localStorage.setItem(LS_KEY, JSON.stringify(cfg)); } catch (e) {}
+  }
+  function load() {
+    try {
+      const s = localStorage.getItem(LS_KEY);
+      if (s) cfg = Object.assign(JSON.parse(JSON.stringify(DEFAULT_CFG)), JSON.parse(s));
+    } catch (e) {}
+  }
+
+  // ---------- 10. 计算器逻辑 ----------
+  // 状态：显示当前输入（字符串），以及完整表达式
+  let expr = '';       // 用户构建的原始表达式（含 + - * / . 数字）
+  let display = '0';   // 主显示区
+  let justEvaluated = false;
+
+  function updateScreen() {
+    $expr.textContent = expr ? formatExprForDisplay(expr) : '\u00A0';
+    $result.textContent = display;
+  }
+  function formatExprForDisplay(s) {
+    return s.replace(/\*/g, '×').replace(/\//g, '÷').replace(/-/g, '−');
+  }
+
+  // 安全计算：只允许数字、小数点、运算符
+  function safeEval(s) {
+    if (!/^[-+*/.\d\s()%]+$/.test(s)) throw new Error('非法字符');
+    // 百分比处理：将 xx% 转换为 (xx/100)
+    const replaced = s.replace(/(\d+(\.\d+)?)%/g, '($1/100)');
+    // 使用 Function 执行（已过滤字符）
+    // eslint-disable-next-line no-new-func
+    const v = Function('"use strict";return (' + replaced + ')')();
+    if (typeof v !== 'number' || !isFinite(v)) throw new Error('结果无效');
+    return v;
+  }
+
+  function formatNumber(n) {
+    if (Number.isInteger(n)) return n.toString();
+    // 避免浮点误差
+    const fixed = parseFloat(n.toFixed(12));
+    return fixed.toString();
+  }
+
+  function handleKey(k) {
+    if (k === 'AC') {
+      expr = '';
+      display = '0';
+      justEvaluated = false;
+    } else if (k === 'BACK') {
+      if (justEvaluated) return;
+      expr = expr.slice(0, -1);
+      display = extractCurrentOperand(expr) || '0';
+    } else if (k === '=') {
+      if (!expr) return;
+      try {
+        const v = safeEval(expr);
+        display = formatNumber(v);
+        expr = display;
+        justEvaluated = true;
+      } catch (e) {
+        display = '错误';
+        expr = '';
+        justEvaluated = true;
+      }
+    } else if (k === '+/-') {
+      // 对当前显示取反
+      if (display === '0' || display === '错误') return;
+      if (display.startsWith('-')) display = display.slice(1);
+      else display = '-' + display;
+      // 同步到 expr 末尾的数字
+      expr = replaceLastNumber(expr, display);
+    } else if (k === '%') {
+      // 追加 % 到末尾数字
+      if (!expr) expr = display;
+      expr += '%';
+      display = display + '%';
+    } else if ('+-*/'.includes(k)) {
+      if (justEvaluated) {
+        // 用结果继续运算
+        expr = display + k;
+        justEvaluated = false;
+      } else {
+        if (!expr && display !== '0') expr = display;
+        // 避免连续运算符
+        if (/[+\-*/]$/.test(expr)) expr = expr.slice(0, -1) + k;
+        else expr += k;
+      }
+      display = '0';
+    } else if (k === '.') {
+      if (justEvaluated) {
+        display = '0.';
+        expr = '0.';
+        justEvaluated = false;
+      } else {
+        const cur = extractCurrentOperand(expr) || display;
+        if (!cur.includes('.')) {
+          if (cur === '' || /[+\-*/]$/.test(expr)) {
+            expr += '0.';
+            display = '0.';
+          } else {
+            expr += '.';
+            display = cur + '.';
+          }
+        }
+      }
+    } else if (/^\d$/.test(k)) {
+      if (justEvaluated) {
+        expr = k;
+        display = k;
+        justEvaluated = false;
+      } else {
+        if (display === '0' || /[+\-*/]$/.test(expr)) {
+          if (display === '0' && !expr) expr = '';
+          expr += k;
+          display = (display === '0' || /[+\-*/]$/.test(expr.slice(0, -1))) ? k : display + k;
+          // 重新取当前操作数更稳妥
+          display = extractCurrentOperand(expr) || k;
+        } else {
+          expr += k;
+          display = extractCurrentOperand(expr) || k;
+        }
+      }
+    }
+    updateScreen();
+  }
+
+  // 从表达式末尾提取当前操作数（可能含负号/小数点/百分号）
+  function extractCurrentOperand(s) {
+    const m = s.match(/(-?\d+(\.\d+)?%?)$/);
+    return m ? m[1] : '';
+  }
+  function replaceLastNumber(s, newNum) {
+    if (!s) return newNum;
+    return s.replace(/(-?\d+(\.\d+)?%?)$/, newNum);
+  }
+
+  // 绑定按键
+  $keys.addEventListener('click', (e) => {
+    const b = e.target.closest('button.key');
+    if (!b) return;
+    handleKey(b.dataset.k);
+  });
+
+  // 键盘支持
+  window.addEventListener('keydown', (e) => {
+    const k = e.key;
+    if (/^\d$/.test(k)) return handleKey(k);
+    if (k === '.') return handleKey('.');
+    if (k === '+' || k === '-' || k === '*' || k === '/') return handleKey(k);
+    if (k === 'Enter' || k === '=') { e.preventDefault(); return handleKey('='); }
+    if (k === 'Backspace') return handleKey('BACK');
+    if (k === 'Escape') return handleKey('AC');
+    if (k === '%') return handleKey('%');
+  });
+
+  // ---------- 11. 初始化 ----------
+  load();
+  renderPalette();
+  renderPresets();
+  applyAll();
+  updateScreen();
+</script>
+</body>
+</html>
